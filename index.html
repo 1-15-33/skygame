@@ -2,16 +2,13 @@
 <html>
 <head>
 <meta charset="utf-8">
- <link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#000000">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-touch-icon" href="./icon-192.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin:0; overflow:hidden; background:#05051a; font-family:sans-serif; color:#fff; user-select:none; }
-  .screen { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center;
-            justify-content:center; background:rgba(5,5,26,0.92); z-index:10; padding:0 16px; }
+.screen { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center;
+            justify-content:flex-start; background:rgba(5,5,26,0.92); z-index:10; padding:20px 16px;
+            overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; }
   h1 { font-size:clamp(28px, 7vw, 42px); margin:0 0 6px; text-shadow:0 0 20px #0af; text-align:center; }
   .sub { color:#8ad; margin-bottom:22px; font-size:clamp(14px, 3.5vw, 18px); text-align:center; }
   .btn { margin:7px; padding:14px 34px; font-size:clamp(18px, 4.5vw, 22px); border:none; border-radius:14px;
@@ -46,6 +43,40 @@
            border-radius:14px; background:linear-gradient(135deg,#fa0,#f60); font-weight:bold; font-size:clamp(16px, 4vw, 20px);
            display:none; box-shadow:0 0 20px #fa0; white-space:nowrap; }
   #overStats { font-size:clamp(18px, 4.5vw, 24px); line-height:1.7; text-align:center; padding:0 12px; }
+
+#shopList, #achList {
+  width: 100%;
+  max-width: 440px;
+  max-height: 55vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 0;
+  margin: 4px 0 10px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+#shopList::-webkit-scrollbar,
+#achList::-webkit-scrollbar { width: 6px; }
+#shopList::-webkit-scrollbar-thumb,
+#achList::-webkit-scrollbar-thumb { background:#2e3643; border-radius:6px; }
+
+.upg, .ach {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+#pause,
+#gameover {
+  justify-content: center;
+  overflow: hidden;
+}
+#pause .btn,
+#gameover .btn {
+  max-width: 300px;
+}
 </style>
 </head>
 <body>
@@ -53,8 +84,9 @@
 <div id="menu" class="screen">
   <h1>🚀 Небесный Проход</h1>
   <div class="sub">кольца • кристаллы • астероиды</div>
-  <div class="stat" id="menuCoins">💰 0   🏆 Рекорд: 0</div>
+  <div class="stat" id="menuCoins">💰 0   🏆 Рекорд: 0</div>
   <button class="btn" onclick="startGame()">▶ Играть</button>
+  <button class="btn" id="speedBtn" onclick="cycleSpeed()">⚡ Скорость: Средняя</button>
   <button class="btn" onclick="showShop()">🛒 Магазин</button>
   <button class="btn" onclick="showAch()">🏅 Достижения</button>
 </div>
@@ -93,17 +125,16 @@
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
-//  СОХРАНЕНИЕ (IndexedDB + бэкап local Storage) 
 const SAVE_KEY = 'skygame_backup';
 let db;
 function openDB(){ return new Promise(res=>{
   const r = indexedDB.open('skygame',1);
   r.onupgradeneeded = e => e.target.result.createObjectStore('kv');
   r.onsuccess = e => { db = e.target.result; res(); };
-  r.onerror = () => res(); // нет IDB — живём на localStorage
+  r.onerror = () => res();
 });}
 function saveGame(){
-  localStorage.setItem(SAVE_KEY, JSON.stringify(S)); // бэкап всегда
+  localStorage.setItem(SAVE_KEY, JSON.stringify(S));
   if(!db) return;
   const tx = db.transaction('kv','readwrite');
   tx.objectStore('kv').put(S,'save');
@@ -119,10 +150,26 @@ function loadGame(){
   });
 }
 
-//  СОСТОЯНИЕ 
-let S = { coins:0, best:0, runs:0, up:{man:0,mag:0,sh:0,dash:0,mult:0}, ach:{} };
+let S = { coins:0, best:0, runs:0, speedMode:'normal', up:{man:0,mag:0,sh:0,dash:0,mult:0}, ach:{} };
 
-// УЛУЧШЕНИЯ 
+const SPEED_MODES = {
+  slow:   { label:'Медленная', mult:0.7 },
+  normal: { label:'Средняя',   mult:1.0 },
+  fast:   { label:'Быстрая',   mult:1.4 }
+};
+function cycleSpeed(){
+  const order = ['slow','normal','fast'];
+  const i = order.indexOf(S.speedMode);
+  S.speedMode = order[(i+1) % order.length];
+  saveGame();
+  updateSpeedBtn();
+}
+function updateSpeedBtn(){
+  const b = document.getElementById('speedBtn');
+  if(!b) return;
+  b.textContent = '⚡ Скорость: ' + (SPEED_MODES[S.speedMode] || SPEED_MODES.normal).label;
+}
+
 const UPGRADES = [
   { id:'man',  icon:'🕹️', name:'Манёвренность', desc:'Скорость поворота корабля',     max:5, cost:[50,120,250,500,900] },
   { id:'mag',  icon:'🧲', name:'Магнит',        desc:'Кристаллы летят к тебе',        max:5, cost:[60,150,300,600,1000] },
@@ -139,7 +186,6 @@ const eff = () => ({
   mult: 1 + S.up.mult*0.25,
 });
 
-// ДОСТИЖЕНИЯ 
 const ACH = [
   { id:'first',  name:'Первый полёт',   desc:'Сыграй один раз',          check:()=>S.runs>=1 },
   { id:'rings10',name:'Кольцелов',      desc:'Пролети 10 колец за забег',check:()=>run.rings>=10 },
@@ -156,13 +202,12 @@ function checkAch(){
     if(!S.ach[a.id] && a.check()){
       S.ach[a.id] = Date.now();
       toast(`🏅 Достижение: ${a.name}!`);
-      S.coins += 30; // бонус за ачивку
+      S.coins += 30;
       saveGame();
     }
   }
 }
 
-//  3D-МИР 
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x0a0a2a, 20, 130);
 const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 500);
@@ -220,7 +265,6 @@ function resetWorld(){
 }
 let spawnZ = resetWorld();
 
-//  ЗВУК (без файлов) 
 let AC;
 function beep(f=600,d=0.08,type='sine',v=0.15){
   try{
@@ -232,7 +276,6 @@ function beep(f=600,d=0.08,type='sine',v=0.15){
   }catch(e){}
 }
 
-//  УПРАВЛЕНИЕ 
 const keys = {};
 addEventListener('keydown', e=>{ keys[e.key.toLowerCase()]=true; if(e.key===' ') doDash(); });
 addEventListener('keyup',   e=> keys[e.key.toLowerCase()]=false);
@@ -266,8 +309,7 @@ joy.addEventListener('touchend', e=>{
   }
 });
 
-//  ИГРОВОЙ ЦИКЛ 
-let mode='menu'; // menu | play | pause | over
+let mode='menu';
 let run = {};
 function newRun(){
   run = { score:0, coins:0, rings:0, gems:0, level:1, speed:0.5,
@@ -304,7 +346,7 @@ function gameOver(){
   beep(150,0.5,'sawtooth',0.2);
   document.getElementById('overStats').innerHTML =
     `⭐ Очки: <b>${Math.floor(run.score)}</b> ${isBest?'🏆 НОВЫЙ РЕКОРД!':''}<br>`+
-    `💰 Монет заработано: <b>${run.coins}</b><br>💠 Кристаллов: ${run.gems}   🟢 Колец: ${run.rings}`;
+    `💰 Монет заработано: <b>${run.coins}</b><br>💠 Кристаллов: ${run.gems}   🟢 Колец: ${run.rings}`;
   document.getElementById('gameover').style.display='flex';
 }
 function doDash(){
@@ -318,7 +360,6 @@ function tick(){
   if(mode!=='play'){ renderer.render(scene,camera); return; }
 
   const e = eff();
-  //  управление (клава + джойстик) 
   let mx = joyVec.x, my = joyVec.y;
   if(keys['arrowleft']||keys['a']) mx -= 1;
   if(keys['arrowright']||keys['d']) mx += 1;
@@ -333,17 +374,17 @@ function tick(){
   shieldMesh.visible = run.shield > 0;
   if(shieldMesh.visible) shieldMesh.material.opacity = 0.15 + 0.1*Math.sin(Date.now()/150);
 
-  //  таймеры
   if(run.dashReady>0) run.dashReady -= 1/60;
   if(run.dashT>0) run.dashT -= 1/60;
 
-  //  движение мира
-  run.speed = (0.5 + run.level*0.12) * dashBoost;
-  run.score += 0.1 * e.mult * dashBoost;
+  const speedMult = (SPEED_MODES[S.speedMode] || SPEED_MODES.normal).mult;
+  run.speed = (0.5 + run.level*0.12) * dashBoost * speedMult;
+  run.score += 0.1 * e.mult * dashBoost * speedMult;
+
   for(const o of [...rings,...gems,...rocks]){
     o.position.z += run.speed;
     if(o.position.z > 10){
-      o.position.z = spawnZ; spawnZ -= 0; // позиция берётся при пересоздании ниже
+      o.position.z = spawnZ; spawnZ -= 0;
       o.position.x = (Math.random()-0.5)*16;
       o.position.y = (Math.random()-0.5)*9;
       if(o.material.emissive) o.material.emissive.setHex(
@@ -353,7 +394,6 @@ function tick(){
   rocks.forEach(r=>{ r.rotation.x+=r.userData.spin; r.rotation.y+=r.userData.spin; });
   gems.forEach(g=>g.rotation.y+=0.05);
 
-  // --- магнит ---
   if(e.magnet) for(const g of gems){
     const d = g.position.distanceTo(ship.position);
     if(d < e.magnet) g.position.lerp(ship.position, 0.15);
@@ -389,9 +429,9 @@ function tick(){
   checkAch();
 
   document.getElementById('hud').innerHTML =
-    `⭐ ${Math.floor(run.score)}   💰 ${run.coins}   💠 Ур.${run.level}` +
-    (run.shield?`   🛡️×${run.shield}`:'') +
-    (run.dashT>0?'   ⚡РЫВОК!':'');
+    `⭐ ${Math.floor(run.score)}   💰 ${run.coins}   💠 Ур.${run.level}` +
+    (run.shield?`   🛡️×${run.shield}`:'') +
+    (run.dashT>0?'   ⚡РЫВОК!':'');
 
   const db_ = document.getElementById('dashBtn');
   db_.classList.toggle('cd', run.dashReady>0);
@@ -401,11 +441,11 @@ function tick(){
   renderer.render(scene,camera);
 }
 
-//  ЭКРАНЫ 
 function showMenu(){
   document.querySelectorAll('.screen').forEach(s=>s.style.display='none');
   document.getElementById('menu').style.display='flex';
-  document.getElementById('menuCoins').innerHTML = `💰 ${S.coins}   🏆 Рекорд: ${S.best}`;
+  document.getElementById('menuCoins').innerHTML = `💰 ${S.coins}   🏆 Рекорд: ${S.best}`;
+  updateSpeedBtn();
 }
 function showShop(){
   document.querySelectorAll('.screen').forEach(s=>s.style.display='none');
@@ -447,7 +487,6 @@ function toast(text){
   clearTimeout(t._h); t._h = setTimeout(()=>t.style.display='none', 2000);
 }
 
-//  СТАРТ 
 addEventListener('resize', ()=>{
   camera.aspect = innerWidth/innerHeight;
   camera.updateProjectionMatrix();
@@ -456,15 +495,11 @@ addEventListener('resize', ()=>{
 openDB().then(async ()=>{
   const saved = await loadGame();
   if(saved) S = Object.assign(S, saved);
+  if(!S.speedMode) S.speedMode='normal';
   ship.visible = false;
   showMenu();
   tick();
 });
 </script>
- <script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js');
-  }
- </script>
 </body>
 </html>
