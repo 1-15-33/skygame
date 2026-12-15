@@ -324,11 +324,12 @@ function startGame(){
   ship.position.set(0,0,0); ship.visible = true;
   mode='play'; S.runs++; saveGame();
   beep(500,0.1,'triangle');
+  playMusic();
 }
 function pauseGame(){ if(mode!=='play')return; mode='pause';
-  document.getElementById('pause').style.display='flex'; }
+  document.getElementById('pause').style.display='flex'; pauseMusic(); }
 function resumeGame(){ mode='play';
-  document.getElementById('pause').style.display='none'; }
+  document.getElementById('pause').style.display='none'; playMusic(); }
 function quitToMenu(){
   checkAch(); saveGame(); mode='menu';
   document.querySelectorAll('.screen').forEach(s=>s.style.display='none');
@@ -336,7 +337,7 @@ function quitToMenu(){
   document.getElementById('dashBtn').style.display='none';
   document.getElementById('joy').style.display='none';
   ship.visible=false;
-  showMenu();
+  showMenu(); stopMusic();
 }
 function gameOver(){
   mode='over'; checkAch();
@@ -348,6 +349,7 @@ function gameOver(){
     `⭐ Очки: <b>${Math.floor(run.score)}</b> ${isBest?'🏆 НОВЫЙ РЕКОРД!':''}<br>`+
     `💰 Монет заработано: <b>${run.coins}</b><br>💠 Кристаллов: ${run.gems}   🟢 Колец: ${run.rings}`;
   document.getElementById('gameover').style.display='flex';
+  stopMusic();
 }
 function doDash(){
   if(mode!=='play' || run.dashReady>0 || run.dashT>0) return;
@@ -487,6 +489,32 @@ function toast(text){
   clearTimeout(t._h); t._h = setTimeout(()=>t.style.display='none', 2000);
 }
 
+let musicOn = false;
+function playMusic(){
+  const a = document.getElementById('bgm');
+  if(!a) return;
+  a.volume = 0.4;
+  a.play().catch(()=>{});
+  musicOn = true;
+  const b = document.getElementById('musicBtn');
+  if(b) b.textContent = '🔇';
+}
+function stopMusic(){
+  const a = document.getElementById('bgm');
+  if(!a) return;
+  a.pause();
+  a.currentTime = 0;
+  musicOn = false;
+  const b = document.getElementById('musicBtn');
+  if(b) b.textContent = '🎵';
+}
+function toggleMusic(){
+  const a = document.getElementById('bgm');
+  if(!a) return;
+  if(musicOn){ a.pause(); musicOn = false; document.getElementById('musicBtn').textContent='🎵'; }
+  else { a.volume = 0.4; a.play().catch(()=>{}); musicOn = true; document.getElementById('musicBtn').textContent='🔇'; }
+}
+
 addEventListener('resize', ()=>{
   camera.aspect = innerWidth/innerHeight;
   camera.updateProjectionMatrix();
@@ -501,5 +529,7 @@ openDB().then(async ()=>{
   tick();
 });
 </script>
+<audio id="bgm" src="music.mp3" loop></audio>
+<button id="musicBtn" onclick="toggleMusic()" style="position:fixed; left:12px; bottom:12px; z-index:20; width:48px; height:48px; border-radius:50%; border:0; background:rgba(255,255,255,.15); color:#fff; font-size:22px;">🎵</button>
 </body>
 </html>
